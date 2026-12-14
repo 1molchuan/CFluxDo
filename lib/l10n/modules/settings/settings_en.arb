@@ -110,7 +110,7 @@
   "preferences_portraitLockDesc": "Lock screen orientation to portrait",
   "preferences_renderGlesBackend": "Skia/OpenGL ES Rendering Compatibility Mode",
   "preferences_renderGlesBackendDesc": "Use Skia (OpenGL ES) rendering to avoid crashes caused by some Mali/Vulkan drivers. May slightly reduce rendering performance. Takes effect after restarting the app",
-  "preferences_renderGlesDetectedBody": "CFluxDo crashed unexpectedly last time, which may be related to your device's GPU driver.\n\nEnabling “Skia/OpenGL ES Rendering Compatibility Mode” can avoid this issue, but may slightly reduce rendering performance.",
+  "preferences_renderGlesDetectedBody": "CFluxDo detected a possible rendering crash. You can try Skia/OpenGL ES compatibility mode. It may reduce performance and may not resolve all crashes.",
   "preferences_renderGlesDetectedDismiss": "Not now",
   "preferences_renderGlesDetectedEnable": "Enable",
   "preferences_renderGlesDetectedTitle": "Rendering Issue Detected",
