@@ -8,7 +8,7 @@ import android.os.Build
 import android.util.Log
 
 /**
- * Mali/Vulkan 渲染崩溃的本地自动识别。
+ * 渲染崩溃的本地自动识别。
  *
  * 背景:部分 Mali GPU 设备在 Impeller/Vulkan 的纹理/表面销毁路径上会触发
  * `mali-event-hand` 线程的 SIGABRT(destroyed mutex)。应用已提供
@@ -24,9 +24,8 @@ import android.util.Log
  * 不用"崩了几次"当唯一标准 —— 受影响用户崩一次往往就不敢再碰那个功能,
  * 等不到第二次。改为按**证据强度**分级:
  *
- * - **A 级(强证据)**:tombstone 里直接出现 [MALI_TRACE_MARKERS] 中的关键字
- *   (如 `libGLES_mali.so` / `mali-event-hand`)。崩溃栈直接指认 Mali GL 库,
- *   几乎不可能误报,**崩 1 次即提示**。
+ * - **A 级(强证据)**:tombstone 命中 [MALI_TRACE_MARKERS] 或 WebView 的
+ *   SurfaceControl 空指针断言。单次即可提示尝试兼容模式，不自动更改设置。
  * - **B 级(弱证据)**:tombstone 拿不到(API 30,或被全局环形缓冲挤掉),
  *   退化为"native 崩溃 + 致命信号 + 前台 + GPU 是 Mali"。这些条件都满足也
  *   仍可能是插件/JNI 崩溃,所以**累计 2 次才提示**。
@@ -116,9 +115,9 @@ object RenderCrashDetector {
                 if (info.timestamp > newestSeen) newestSeen = info.timestamp
                 if (!isForegroundNativeCrash(info)) continue
 
-                if (tombstoneMentionsMali(info)) {
+                if (hasRenderCrashSignature(info)) {
                     strongHit = true
-                    Log.i(TAG, "A 级强证据: tombstone 命中 Mali/Vulkan 关键字")
+                    Log.i(TAG, "A 级强证据: tombstone 命中渲染崩溃特征")
                 } else if (isMaliGpu(gpuIdentity)) {
                     weakHits++
                     Log.i(TAG, "B 级弱证据: 前台 native 崩溃 + Mali GPU")
@@ -199,12 +198,12 @@ object RenderCrashDetector {
     private fun isFatalSignal(status: Int): Boolean = status == 6 || status == 11 || status == 7
 
     /**
-     * 在 tombstone 原始字节里找 Mali/Vulkan 关键字。
+     * 在 tombstone 原始字节里查找渲染崩溃特征。
      *
      * API 31+ 才对 REASON_CRASH_NATIVE 返回 tombstone;且该缓冲区是跨应用
      * 共享的环形队列,可能已被挤掉而返回 null —— 两种情况都退化到 B 级。
      */
-    private fun tombstoneMentionsMali(info: ApplicationExitInfo): Boolean {
+    private fun hasRenderCrashSignature(info: ApplicationExitInfo): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         return try {
             val text = info.traceInputStream?.use { stream ->
@@ -225,7 +224,8 @@ object RenderCrashDetector {
                 sink.toString()
             } ?: return false
             if (text.isEmpty()) return false
-            MALI_TRACE_MARKERS.any { text.contains(it, ignoreCase = true) }
+            isWebViewSurfaceControlAbort(text) ||
+                MALI_TRACE_MARKERS.any { text.contains(it, ignoreCase = true) }
         } catch (e: Throwable) {
             Log.w(TAG, "读取 tombstone 失败: ${e.message}")
             false
